@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>🌤 Clima em Tempo Real</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e5e5e5;
+    }
+    header {
+      background: linear-gradient(90deg, #111, #1f1f1f);
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.6rem;
+      letter-spacing: .5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+      border-bottom: 1px solid #2a2a2a;
+    }
+    main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    .controls { text-align: center; margin-bottom: 20px; }
+    button.refresh {
+      background: #2d2d2d; color: white;
+      padding: 10px 18px; border-radius: 8px;
+      border: 1px solid #444; cursor: pointer;
+      font-size: 1rem; transition: all .3s;
+    }
+    button.refresh:hover {
+      background: #3d3d3d; transform: scale(1.05);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: #1a1a1a; border-radius: 14px;
+      padding: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      display: grid; gap: 12px; align-content: start;
+      border: 1px solid #2a2a2a; transition: all .2s ease-in-out;
+    }
+    .card:hover { box-shadow: 0 6px 25px rgba(0,0,0,0.6); }
+    .top { display: flex; align-items: center; gap: 12px; }
+    .city { font-size: 1.2rem; font-weight: 700; color: #fff; }
+    .country { font-size: .85rem; color: #aaa; }
+    .temp { font-size: 2.4rem; font-weight: 700; color: #50b4ff; }
+    .cond { color: #ddd; font-size: 1rem; }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      font-size: .95rem; margin-top: 4px; color: #bbb;
+    }
+    .pill {
+      background: #2b2b2b; color: #ccc;
+      padding: 4px 10px; border-radius: 999px; font-size: .8rem;
+      border: 1px solid #3a3a3a;
+    }
+    .status { text-align: center; color: #999; margin-top: 16px; font-size: .9rem; }
+    img.icon { width: 50px; height: 50px; }
+    .error {
+      border: 1px solid #7f1d1d; background: #1f0f0f;
+      color: #ffcccc; padding: 12px; border-radius: 8px;
+    }
+    .extra { font-size: .85rem; color: #999; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <header>🌤 Clima em Tempo Real</header>
+  <main>
+    <div class="controls">
+      <button class="refresh" onclick="loadWeather()">🔄 Atualizar Agora</button>
+    </div>
+    <div class="grid" id="grid">
+      <div class="card"><div class="city">Carregando...</div></div>
+    </div>
+    <div id="status" class="status">Carregando dados...</div>
+  </main>
+
+  <script>
+    // Coloque aqui sua chave da OpenWeatherMap
+    const API_KEY = '335c83b8d83ce5a15dca4f3de6040bfc';
+
+    // Só estas três cidades
+    const cities = [
+      'São Paulo,BR',
+      'Damasco,SY',
+      'Bangladesh,BD'
+    ];
+
+    const grid     = document.getElementById('grid');
+    const statusEl = document.getElementById('status');
+
+    function cardTemplate(item) {
+      if (item.error) {
+        return `
+          <div class="card error">
+            <div class="city">${item.city}</div>
+            <div>Falha: ${item.error}</div>
+          </div>`;
+      }
+      return `
+        <div class="card">
+          <div class="top">
+            <img class="icon" src="${item.icon}" alt="${item.condition}">
+            <div>
+              <div class="city">${item.city}</div>
+              <div class="country">${item.country}</div>
+            </div>
+          </div>
+          <div class="temp">${item.temperature.toFixed(1)}°C</div>
+          <div class="cond">${item.condition}</div>
+          <div class="meta">
+            <span>💨 ${(item.wind_kmh).toFixed(1)} km/h</span>
+            <span>💧 ${item.humidity}%</span>
+            <span>🌡 ${item.feels_like.toFixed(1)}°C</span>
+            <span class="pill">Máx: ${item.temp_max.toFixed(1)}°C</span>
+            <span class="pill">Mín: ${item.temp_min.toFixed(1)}°C</span>
+          </div>
+          <div class="extra">⏱ Última leitura: ${new Date().toLocaleTimeString()}</div>
+        </div>`;
+    }
+
+    function renderAll(data) {
+      grid.innerHTML = data.map(cardTemplate).join('');
+      statusEl.textContent = 'Última atualização: ' + new Date().toLocaleTimeString();
+    }
+
+    async function loadWeather() {
+      statusEl.textContent = '🔄 Carregando...';
+      const promises = cities.map(async location => {
+        try {
+          const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(location)}&units=metric&lang=pt_br&appid=${API_KEY}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(res.statusText);
+          const w = await res.json();
+          return {
+            city: w.name,
+            country: w.sys.country,
+            temperature: w.main.temp,
+            feels_like: w.main.feels_like,
+            temp_min: w.main.temp_min,
+            temp_max: w.main.temp_max,
+            humidity: w.main.humidity,
+            wind_kmh: w.wind.speed * 3.6,
+            condition: w.weather[0].description,
+            icon: `https://openweathermap.org/img/wn/${w.weather[0].icon}@2x.png`
+          };
+        } catch (err) {
+          return { city: location.split(',')[0], error: err.message };
+        }
+      });
+
+      const results = await Promise.all(promises);
+      renderAll(results);
+    }
+
+    // Carrega ao abrir
+    loadWeather();
+  </script>
+</body>
+</html>
